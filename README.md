@@ -4,6 +4,10 @@ Can an unfinished handoff teach a solver a useful move? A producer supplies a se
 
 Download the repo and open **[index.html](index.html)** in a browser. It runs offline. The replay opens on the first held-out use of the rule learned from failure. The slider expands that rule into primitive steps on the original wires. Switch solvers or cases to compare their routes.
 
+## Experiment 3 · Matrix multiplication
+
+Square-trained rules transferred to two rectangular multiplication tensors over F2. On the larger shape the frontier learner reached rank 16 once in 16 runs; uniform random flips reached it 12 times. [Results, traces and reproduction](EXPERIMENT3.md)
+
 ## Experiment 2 · Learning from a blocked intermediate state
 
 The learner now observes the result of an actual move before proposing a rule. Across three seeds, successful traces plus frontier mining solved 108/108 equal targets; successful traces plus raw endpoint mining solved 36/108. An exhaustive check found exactly one two-action route on each of 36 overlapping bridges. The frozen Experiment 1 library also solved 108/108. [Results, controls and reproduction](EXPERIMENT2.md) · [Interactive replay](https://anttiluode.github.io/SmallSymbolicSolver/frontier.html)
