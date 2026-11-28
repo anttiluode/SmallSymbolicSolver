@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Small Symbolic Solver · Handoff replay</title>
+<style>
+:root{color-scheme:light;--ink:#172c29;--green:#146351;--rule:#cad5ca;--paper:#f9faf5}*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 "DM Sans",system-ui,sans-serif;color:var(--ink)}main{max-width:900px;margin:auto;padding:35px 22px 55px}h1,h2{font-family:"Source Sans 3",system-ui,sans-serif;letter-spacing:-.04em;line-height:1.12}h1{font-size:clamp(2.3rem,6vw,3.8rem);margin:.3em 0}h2{margin:1.3em 0 .45em}p{margin:.55em 0 1em}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;border-bottom:1px solid var(--rule);padding:7px 6px}th{font-size:.88rem}section{margin-top:28px}.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:end}label{display:grid;gap:4px;font-weight:600}select,button{font:inherit;padding:6px 9px;border:1px solid #869c92;border-radius:4px;background:white;color:var(--ink)}button{background:var(--green);color:white;cursor:pointer}.word{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 14px}.gate{font: .9rem "IBM Plex Mono",monospace;background:#e7eee6;border:1px solid var(--rule);padding:4px 7px;border-radius:3px}.active{background:#ffedb9;border-color:#a77620}.caption{font-size:.86rem;font-weight:650;color:#485e55}.panel{background:white;border:1px solid var(--rule);padding:15px 18px;border-radius:6px}input{width:min(360px,100%);accent-color:var(--green)}[hidden]{display:none!important}
+</style></head><body><main><h1>Small Symbolic Solver</h1>
+<p>Can a solver learn a useful rule from two swap programs that fail to fit together? Each pair of numbers below swaps the contents of two wires. Read swaps from left to right.</p>
+<table><thead><tr><th>Solver</th><th>Proved / 60</th><th>Refuted / 12</th><th>Rules learned</th></tr></thead><tbody id="scores"></tbody></table>
+<section><h2>Learned handoff</h2><div class="panel" id="discovery"></div></section>
+<section><h2>Replay a held-out case</h2><div class="controls"><label>Solver<select id="arm"></select></label><label>Case<select id="case"></select></label><button id="first">First learned-rule use</button></div>
+<p id="status"></p><div class="caption">Producer output</div><div id="produced"></div><div class="caption">Consumer requires</div><div id="required"></div>
+<div class="panel" id="player"><label for="step">Primitive proof steps</label><input type="range" id="step" min="0" value="0"><p id="move"></p><div id="current"></div></div>
+</section></main><script src="receipt.js"></script><script>
+const el=id=>document.getElementById(id);
+const names={primitive:'Primitive search', trace:'Successful traces', handoff:'Failed handoffs', normalizer:'Permutation normalizer'};
+function word(gates,highlight=-1){return '<div class="word">'+gates.map(([a,b],i)=>'<span class="gate '+(i===highlight || (highlight>=0 && i===highlight+1)?'active':'')+'">('+a+', '+b+')</span>').join('')+'</div>'}
+const formal=w=>w.map(pair=>pair.map(i=>String.fromCharCode(97+i)));
+const r=receipt.arms.handoff.rules[0];
+if(r){
+ const training=receipt.train[r.origin];
+ el('discovery').innerHTML='<p>The same mismatch occurred in '+r.support+' training cases. First observed in training case '+r.origin+'.</p><div class="caption">Produced</div>'+word(training[0])+'<div class="caption">Required</div>'+word(training[1])+'<div class="caption">After removing shared context and renaming wires</div>'+word(formal(r.left))+'<div class="caption">Can be replaced by</div>'+word(formal(r.right))+'<p>Proof: '+r.proof.map(([i,op])=>op+' at slot '+(i+1)).join(' → ')+'. Letters denote distinct wires.</p>';
+}else{el('discovery').textContent='No rule was promoted.'}
+for(const [arm,a] of Object.entries(receipt.arms)){
+ const num=s=>a.rows.filter(r=>r.status===s).length;
+ el('scores').insertAdjacentHTML('beforeend','<tr><td>'+names[arm]+'</td><td>'+num('proved')+'</td><td>'+num('refuted')+'</td><td>'+a.rules.length+'</td></tr>');
+ el('arm').add(new Option(names[arm],arm));
+}
+receipt.targets.forEach(([family],i)=>el('case').add(new Option(i+' · '+family,i)));
+let frames=[], moves=[];
+function draw(){const k=Number(el('step').value), next=moves[k];el('move').textContent=(k===moves.length?'Checked endpoint':('Next: '+next.op+' at slot '+(next.i+1)+' · '+next.source))+' ('+k+' / '+moves.length+')';el('current').innerHTML=word(frames[k],next?.i??-1)}
+function change(){
+ const id=Number(el('case').value), a=receipt.arms[el('arm').value], row=a.rows[id], [,left,right]=receipt.targets[id];
+ el('produced').innerHTML=word(left);el('required').innerHTML=word(right);
+ el('status').textContent=({unknown:'Search stopped without a proof.',proved:'Handoff proved.',refuted:'Different permutations verified.',timeout:'CPU time exhausted.'})[row.status]+(el('arm').value==='normalizer'?' The normalizer compares the final position of every wire.':'');
+ el('first').disabled=!a.first_use;
+ el('player').hidden=!row.path;if(!row.path)return;
+ frames=[left];moves=[];
+ for(const [i,op] of row.path){
+   const macro=typeof op==='number', steps=macro?a.rules[op].proof:[[0,op]];
+   for(const [offset,primitive] of steps){
+     const j=i+offset,w=frames[frames.length-1],p=w[j],q=w[j+1];
+     const swap=x=>x===p[0]?p[1]:x===p[1]?p[0]:x;
+     const insert=primitive==='cancel'?[]:[q.map(swap),p];
+     frames.push([...w.slice(0,j),...insert,...w.slice(j+2)]);
+     moves.push({i:j,op:primitive,source:macro?'learned rule '+(op+1):'primitive search'});
+   }
+ }
+ el('step').max=moves.length;el('step').value=0;draw();
+}
+el('first').onclick=()=>{el('case').value=receipt.arms[el('arm').value].first_use.case;change()};
+el('arm').onchange=el('case').onchange=change;el('step').oninput=draw;el('arm').value='handoff';change();
+</script></body></html>
