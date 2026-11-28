@@ -4,6 +4,10 @@ Can an unfinished handoff teach a solver a useful move? A producer supplies a se
 
 Download the repo and open **[index.html](index.html)** in a browser. It runs offline. The replay opens on the first held-out use of the rule learned from failure. The slider expands that rule into primitive steps on the original wires. Switch solvers or cases to compare their routes.
 
+## Experiment 2 · Learning from a blocked intermediate state
+
+The learner now observes the result of an actual move before proposing a rule. Across three seeds, successful traces plus frontier mining solved 108/108 equal targets; successful traces plus raw endpoint mining solved 36/108. An exhaustive check found exactly one two-action route on each of 36 overlapping bridges. The frozen Experiment 1 library also solved 108/108. [Results, controls and reproduction](EXPERIMENT2.md) · [Interactive replay](https://anttiluode.github.io/SmallSymbolicSolver/frontier.html)
+
 ## First result
 
 Training comprised 64 handoffs. The frozen evaluation had 60 equal pairs and 12 unequal pairs. Training and target wire names were disjoint. Whole input/requirement pairs were also distinct up to consistent renaming between splits and within evaluation. The generator deliberately reuses the underlying motifs.

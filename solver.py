@@ -86,7 +86,7 @@ class Rule:
         return tuple(tuple(bindings[v] for v in gate) for gate in self.right)
 
 
-def search(left, right, rules, depth, limit, ledger, tick):
+def search(left, right, rules, depth, limit, ledger, tick, on_reach=None):
     # Edges retain the rule id and offset. Replay later expands every macro.
     queue = deque([(left, ())])
     seen = {left}
@@ -112,11 +112,15 @@ def search(left, right, rules, depth, limit, ledger, tick):
                 ledger["primitive_probes"] += 1
                 yield edit(word, i, move), (i, move)
         for after, step in successors():
+            if after in seen:
+                continue
+            next_path = path + (step,)
+            if on_reach is not None:
+                on_reach(after, next_path)
             if after == right:
-                return path + (step,)
-            if after not in seen:
-                seen.add(after)
-                queue.append((after, path + (step,)))
+                return next_path
+            seen.add(after)
+            queue.append((after, next_path))
     return None
 
 

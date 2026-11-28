@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small Symbolic Solver · Frontier replay</title>
+<style>
+body{background:#f7f8f1;color:#19332e;font:17px/1.5 system-ui,sans-serif;margin:0}main{max-width:840px;margin:auto;padding:30px 20px 60px}h1,h2{line-height:1.1;letter-spacing:-.04em}h1{font-size:clamp(2rem,6vw,3.6rem);margin:.4em 0}a{color:#12594a}select,input{font:inherit}label{display:inline-block;margin:.3rem .8rem .3rem 0}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.35rem;border-bottom:1px solid #c9d6ce}code{display:block;overflow-wrap:anywhere;padding:.6em;background:#e7eee5;border-radius:.3em;margin:.2em 0 .8em}small{color:#445b51}article{background:white;padding:0 1em .5em;border:1px solid #d1d9ce;margin:1.2em 0;border-radius:.5em}button{font:inherit}summary{cursor:pointer}
+</style><main><a href="index.html">Experiment 1 replay</a><h1>Learning from an intermediate state</h1><p>Each pair swaps the contents of two wires. Follow the producer, the first rule it applied, and the smaller mismatch that remained.</p><p id="loading" role="status">Loading the run…</p><label id="local" hidden>Open frontier_results.json.gz <input type="file" id="file" accept=".gz"></label>
+<div id="app" hidden><label>Run <select id="seed"></select></label><table><thead><tr><th>Solver</th><th>Proved / 36</th><th>Refuted / 24</th></tr></thead><tbody id="scores"></tbody></table><article><h2>Training discovery</h2><label>Proposal <select id="proposals"></select></label><div id="discovery"></div></article><article><h2>Held-out bridge</h2><label>Case <select id="cases"></select></label><div id="example"></div></article></div></main>
+<script>
+const el=id=>document.getElementById(id), fmt=w=>w.map(p=>'('+p.join(', ')+')').join(' '), line=(label,w)=>'<small>'+label+'</small><code>'+fmt(w)+'</code>';
+let data, run, arm, proposals, bridges;
+function apply(w,path){
+  let state=w.slice();
+  for(const [pos,op] of path){
+    const steps=typeof op==='number'?arm.rules[op].proof:[[0,op]];
+    for(const [offset,primitive] of steps){
+      const i=pos+offset, [p,q]=state.slice(i,i+2);
+      const rename=x=>x===p[0]?p[1]:x===p[1]?p[0]:x;
+      state.splice(i,2,...(primitive==='cancel'?[]:[q.map(rename),p]));
+    }
+  }
+  return state;
+}
+function discovery(){
+  const p=proposals[Number(el('proposals').value)], i=p.voters[0], log=arm.observations[i], [,src,target]=run.multi[i];
+  const mid=apply(src,log.path);
+  el('discovery').innerHTML='<p>Training case '+i+'. The same residual appeared in '+p.voters.length+' episodes.</p>'+line('Producer',src)+line('After the observed action',mid)+line('Consumer requires',target)+line('Residual after trimming and consistent renaming',p.schema[0])+line('Proposed replacement',p.schema[1])+'<p>'+p.work.expansions+' primitive-search expansions. '+(p.proof?'Verified in '+p.proof.length+' primitive actions.':'No proof found. The independent wire check confirms different permutations.')+'</p>';
+}
+function bridge(){
+  const row=bridges[Number(el('cases').value)], [,src,target]=run.test[row.id], path=row.path;
+  let state=src, html=line('Producer',src);
+  for(const step of path){state=apply(state,[step]);html+=line('After '+(step[1]<arm.warm_count?'the trace rule':'the frontier rule'),state)}
+  el('example').innerHTML=html+line('Consumer requires',target)+'<p>'+row.bridge.solutions.length+' route within two actions. Removing either rule class left this case unresolved.</p>';
+}
+function change(){
+  run=data.runs[Number(el('seed').value)];arm=run.arms['trace+frontier'];
+  el('scores').innerHTML=Object.entries(run.arms).map(([name,a])=>'<tr><td>'+name+'</td>'+['proved','refuted'].map(s=>'<td>'+a.targets.filter(r=>r.status===s).length+'</td>').join('')+'</tr>').join('');
+  proposals=arm.attempts;el('proposals').replaceChildren();proposals.forEach((p,i)=>el('proposals').add(new Option((p.equal?'Equal':'Impossible')+' · training case '+p.voters[0],i)));
+  el('proposals').value=proposals.findIndex(p=>p.equal && p.schema[0].length===5);discovery();
+  bridges=arm.targets.filter(r=>r.bridge);el('cases').replaceChildren();bridges.forEach((r,i)=>el('cases').add(new Option('Case '+r.id,i)));bridge();
+}
+async function openRun(blob){
+  const header=new Uint8Array(await blob.slice(0,2).arrayBuffer());
+  const stream=header[0]===31 && header[1]===139 ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream();
+  data=await new Response(stream).json();
+  el('seed').replaceChildren();data.runs.forEach((s,i)=>el('seed').add(new Option(s.seed,i)));change();el('app').hidden=false;el('loading').hidden=true;
+}
+function fallback(){el('loading').textContent='Select the saved run to view the replay offline.';el('local').hidden=false}
+el('seed').onchange=change;el('proposals').onchange=discovery;el('cases').onchange=bridge;
+el('file').onchange=()=>openRun(el('file').files[0]).catch(()=>{el('loading').hidden=false;el('loading').textContent='Could not read the run. Use the published gzip receipt in a current browser.'});
+if(location.protocol==='file:')fallback();else fetch('frontier_results.json.gz').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).then(openRun).catch(fallback);
+</script></html>
