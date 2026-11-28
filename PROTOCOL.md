@@ -1,0 +1,10 @@
+# First experiment: learning from a failed handoff
+
+A producer emits a word of wire swaps. A consumer advertises a specific word implementing the permutation it accepts. A syntactic handoff succeeds if rewriting reaches that word. An algebraic control may instead hand over a certificate of equal permutations. These are fully specified ports; discovering the consumer or its contract is out of scope.
+
+**Prediction before the run.** On a stream containing repeated nested changes of wire names, recurring producer/consumer mismatches will yield a verified shortcut. On unseen compositions, the failure learner will solve more positive handoffs than the successful-trace learner at the same search cap. Beating the exact permutation normalizer is not predicted.
+
+- Train both learners on the same shallow primitive searches. Mine shortened portions of completed traces in one arm and the disagreement left by an incomplete handoff in the other. Remove identical context and replace concrete wire names consistently by distinct variables. Require repeated occurrences in different training cases before proposing a rule. Both learners use the same deeper proof search, rule limit and independent permutation check.
+- Freeze the libraries before evaluation. Training contains single overlapping or disjoint conjugations, cancellations and nested conjugations. Test new names, surrounding contexts and combinations of motifs. Also test unequal handoffs. The generator deliberately repeats algebraic structure; report this as a mechanism test.
+- Compare primitive search, successful traces, failed handoffs and direct permutation normalization. Use identical target order, search expansion limits and total per-arm process CPU allowance including training and lookup. Report clock consumption alongside deterministic search counts. Timeouts are unknowns. The normalizer may decide a negative. Recheck every returned proof on the original pair.
+- Save the learned schemas, training examples, a derivation and the first fresh handoff using one. Publish all results, including a loss to either control.
